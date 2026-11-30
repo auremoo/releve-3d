@@ -49,7 +49,7 @@ Le schéma complet envoyé à l'IA se trouve dans la constante `SCHEMA` de `inde
 
 ## Utilisation
 
-- En local : ouvrir `index.html` dans un navigateur (three.js est chargé depuis jsDelivr).
+- En local : ouvrir `index.html` dans un navigateur (three.js est chargé depuis jsDelivr). Pour tester le mode hors ligne, servir le dossier en http (`python3 -m http.server`) et ouvrir `http://localhost:8000/`.
 - Sur GitHub Pages : Settings → Pages → *Deploy from a branch*, branche `main`, dossier `/ (root)`. Adresse prévue : <https://auremoo.github.io/releve-3d/>. Le fichier `.nojekyll` évite le passage par Jekyll. Le site est construit à chaque push sur `main` (run `pages-build-deployment` dans l'onglet Actions) ; si aucun run n'apparaît après l'activation, pousser un commit sur `main` déclenche le premier build.
 - Comme artifact Claude : `python3 scripts/build_artifact.py` produit `dist/releve-3d.html` (sans l'enveloppe HTML ni les balises propres à GitHub Pages ; `favicon.svg` y est intégré en data URI), à publier avec les capacités `db`, `user`, `assets`, `downloads` et `sample` (images).
 
@@ -60,6 +60,19 @@ Le schéma complet envoyé à l'IA se trouve dans la constante `SCHEMA` de `inde
 - Le logo de la barre d'app est le même recadrage, en SVG dans `index.html`, avec les couleurs liées au thème (`--ink`, `--measure`).
 - `apple-touch-icon.png` (180×180, fond blanc, à partir de `logo.svg`) et `og-image.png` (1200×630, aperçu Open Graph) sont générés par `node scripts/build_images.js` (Playwright + Chromium). À relancer après tout changement de logo.
 - Les balises `og:url` et `og:image` de `index.html` contiennent l'adresse absolue de la page : à modifier si le site change d'adresse (domaine personnalisé, dépôt renommé).
+
+## Hors ligne (PWA)
+
+Sur GitHub Pages (ou tout hébergement https), l'appli s'installe sur l'écran d'accueil et s'ouvre sans réseau.
+
+- `manifest.webmanifest` : nom, couleurs et icônes (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, générées par `node scripts/build_images.js`).
+- `sw.js` (service worker) met en cache, dès la première visite, la page, les icônes, three.js (jsDelivr) et les polices.
+  - Fichiers du site : réseau d'abord, cache si le réseau est absent ou ne répond pas en 3,5 s. Une mise en ligne est donc visible dès le rechargement suivant, sans manipulation.
+  - three.js (adresses versionnées) et polices : cache d'abord.
+  - Si la version de three.js change dans `index.html`, mettre à jour la liste `CDN` de `sw.js` et incrémenter `CACHE`.
+- Hors ligne, tout fonctionne sauf ce qui demande le réseau : la génération par IA et l'envoi vers DataSafe (la sauvegarde part alors en fichier).
+- Au premier ajout de photos, l'appli demande au navigateur un stockage persistant (`navigator.storage.persist()`), pour que les projets ne soient pas purgés quand le disque manque. Le navigateur peut refuser : la sauvegarde en fichier reste la seule garantie.
+- Le service worker n'est pas enregistré en mode artifact Claude ni pour une page ouverte en `file://`.
 
 ## Rendu 3D
 

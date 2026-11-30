@@ -9,6 +9,9 @@
 <meta name="theme-color" content="#0F1E36">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Relevé 3D">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:site_name" content="Relevé 3D">
@@ -1532,6 +1535,7 @@ function renderZones(){
 
 async function addMedia(z, files, isVideo){
   if (!files.length) return;
+  keepStorage();
   toast(isVideo ? "Extraction des images de la vidéo…" : "Import de " + files.length + " photo(s)…", 60000);
   let added = 0, failed = 0;
   for (const f of files){
@@ -1952,14 +1956,38 @@ async function createDemos(){
 }
 
 /* =====================================================================
-   11. Démarrage
+   11. Hors ligne : service worker (sw.js) quand la page est servie en https hors de Claude
+   ===================================================================== */
+function initOffline(){
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (window.claude || !("serviceWorker" in navigator) || !(location.protocol === "https:" || local)) return;
+  const first = !navigator.serviceWorker.controller; // première installation sur cet appareil
+  navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(reg => {
+    if (!first) return;
+    // Les polices de cette première visite ont été chargées avant le service worker : il les met en cache lui-même.
+    const css = document.querySelector('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]');
+    if (reg.active && css) reg.active.postMessage({type:"fonts", url:css.href});
+    toast("Appli prête : elle s’ouvre maintenant aussi sans réseau.", 5000);
+  }).catch(e => console.warn("Mode hors ligne indisponible", e));
+  window.addEventListener("offline", () => toast("Hors ligne : captures, 3D et exports restent disponibles. La génération par IA et DataSafe attendront le réseau.", 6000));
+  window.addEventListener("online", () => toast("Connexion rétablie."));
+}
+// Demande au navigateur de ne pas purger les projets et photos quand le disque manque (sans effet s'il refuse).
+let persistAsked = false;
+function keepStorage(){
+  if (persistAsked || store.kind !== "local" || !(navigator.storage && navigator.storage.persist)) return;
+  persistAsked = true; navigator.storage.persist().catch(() => {});
+}
+
+/* =====================================================================
+   12. Démarrage
    ===================================================================== */
 (async () => {
   await initCaps();
   await initStore();
   $("storeInfo").textContent = {
     cloud:"Projets enregistrés dans votre espace Claude, à votre seul nom. Les photos sont stockées avec cet artifact.",
-    local:"Projets et photos enregistrés dans ce navigateur (IndexedDB). Utilisez « Sauvegarder » pour les garder ailleurs.",
+    local:"Projets et photos enregistrés dans ce navigateur (IndexedDB), disponibles hors ligne. Utilisez « Sauvegarder » pour les garder ailleurs.",
     memory:"Stockage indisponible : rien n’est conservé après fermeture. Utilisez « Sauvegarder »."
   }[store.kind];
   // Sauvegarde complète et DataSafe : seulement quand les données sont dans le navigateur (pas dans l’espace Claude).
@@ -1974,6 +2002,7 @@ async function createDemos(){
   renderProjects();
   const last = lsGet("v3d-last");
   await openProject(projects.some(p => p.id === last) ? last : byRecent(projects)[0].id);
+  initOffline();
 })().catch(e => { console.error(e); $("status").hidden = false; $("status").innerHTML = "<div><b>Démarrage impossible</b>" + esc(e.message || String(e)) + "</div>"; });
 })();
 </script>

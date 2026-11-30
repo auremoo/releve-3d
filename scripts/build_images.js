@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /* Produit, à partir de logo.svg et favicon.svg, les images servies par GitHub Pages :
    - apple-touch-icon.png (180×180, fond opaque : iOS n'accepte pas de SVG ici et noircit la transparence) ;
-   - og-image.png (1200×630, aperçu des liens partagés : les réseaux sociaux n'acceptent pas le SVG).
+   - og-image.png (1200×630, aperçu des liens partagés : les réseaux sociaux n'acceptent pas le SVG) ;
+   - icon-192.png, icon-512.png et icon-maskable-512.png (icônes de l'appli installée, voir manifest.webmanifest ;
+     la version « maskable » garde le logo dans la zone centrale que les systèmes ne rognent jamais).
    Usage : node scripts/build_images.js   (nécessite Playwright et Chromium ; les polices viennent de Google Fonts). */
 const path = require("path"), fs = require("fs");
 const { chromium } = require("playwright");
@@ -14,6 +16,10 @@ const fonts = '<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth
 const touch = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;width:180px;height:180px;background:#FFFFFF}
 img{display:block;width:180px;height:180px}</style><img src="${full}">`;
+
+const icon = (size, scale) => `<!doctype html><meta charset="utf-8"><style>
+html,body{margin:0;width:${size}px;height:${size}px;background:#FFFFFF;display:grid;place-items:center}
+img{display:block;width:${Math.round(size * scale)}px;height:${Math.round(size * scale)}px}</style><img src="${full}">`;
 
 const ticks = Array.from({length:121}, (_, i) => {
   const x = 10 * i, h = i % 10 === 0 ? 30 : i % 5 === 0 ? 20 : 11;
@@ -38,7 +44,8 @@ p{margin:22px 0 0;font-size:36px;line-height:1.25;color:#56647D;max-width:700px;
 
 (async () => {
   const browser = await chromium.launch();
-  for (const [file, html, w, h] of [["apple-touch-icon.png", touch, 180, 180], ["og-image.png", og, 1200, 630]]) {
+  for (const [file, html, w, h] of [["apple-touch-icon.png", touch, 180, 180], ["og-image.png", og, 1200, 630],
+      ["icon-192.png", icon(192, 1), 192, 192], ["icon-512.png", icon(512, 1), 512, 512], ["icon-maskable-512.png", icon(512, 0.74), 512, 512]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
