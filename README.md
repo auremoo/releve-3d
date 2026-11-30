@@ -9,13 +9,13 @@ Application web (un seul fichier, `index.html`) qui transforme des photos d'un l
 
 ## Principe
 
-1. **Capture** : on crée un projet *Logement* (pièce par pièce) ou *Objet / machine* (vue par vue), puis on ajoute des photos, une vidéo (8 images en sont extraites) et au moins une mesure connue par zone pour caler l'échelle.
+1. **Capture** : on crée un projet *Logement* (pièce par pièce) ou *Objet / machine* (vue par vue), puis on ajoute des photos (bouton, appareil photo ou glisser-déposer sur la zone), une vidéo (8 images en sont extraites) et au moins une mesure connue par zone pour caler l'échelle.
 2. **Analyse par une IA** : l'IA ne produit pas le GLB. Elle renvoie une **description JSON** de la scène : contours des pièces, ouvertures, objets assemblés à partir de formes simples. L'appli construit la 3D à partir de ce JSON.
    - **Ouverte comme artifact dans Claude** : un clic sur « Générer avec Claude » envoie les photos zone par zone (par lots), avec le modèle courant.
    - **Ailleurs** : « Copier le prompt » + « Télécharger les photos (.zip) », à coller dans n'importe quelle IA qui accepte des images, puis on colle sa réponse dans l'appli.
 3. **Mise à jour** : une zone ajoutée ou modifiée est marquée « À intégrer ». La génération suivante envoie seulement ces zones et le modèle existant. L'IA renvoie un correctif (`upsert` / `remove`) fusionné par identifiant. Une « demande de modification » en texte libre fonctionne aussi sans photo.
-4. **Vues** : maquette, plan (murs coupés à 1,10 m) et visite à hauteur d'yeux, où l'on touche le sol pour avancer. Cotes, surfaces des pièces, historique des versions, édition directe du JSON.
-5. **Export** : GLB (murs entiers, sans plafonds) export d'un projet en `.releve3d.json`, photos comprises, et sauvegarde complète de tous les projets (voir plus bas). Les anciennes sauvegardes `.vision3d.json` s'importent toujours.
+4. **Vues** : maquette, plan (murs coupés à 1,10 m) et visite à hauteur d'yeux, où l'on touche le sol pour avancer. Cotes, surfaces des pièces, historique des versions, édition directe du JSON. Un clic sur un objet l'encadre et affiche ses dimensions.
+5. **Export** : GLB (murs entiers, sans plafonds), image PNG de la vue affichée, export d'un projet en `.releve3d.json`, photos comprises, et sauvegarde complète de tous les projets (voir plus bas). Les anciennes sauvegardes `.vision3d.json` s'importent toujours.
 
 ## Stockage
 
@@ -60,6 +60,13 @@ Le schéma complet envoyé à l'IA se trouve dans la constante `SCHEMA` de `inde
 - Le logo de la barre d'app est le même recadrage, en SVG dans `index.html`, avec les couleurs liées au thème (`--ink`, `--measure`).
 - `apple-touch-icon.png` (180×180, fond blanc, à partir de `logo.svg`) et `og-image.png` (1200×630, aperçu Open Graph) sont générés par `node scripts/build_images.js` (Playwright + Chromium). À relancer après tout changement de logo.
 - Les balises `og:url` et `og:image` de `index.html` contiennent l'adresse absolue de la page : à modifier si le site change d'adresse (domaine personnalisé, dépôt renommé).
+
+## Rendu 3D
+
+- **Rendu à la demande** : une image n'est calculée que lorsque la caméra, la scène, la taille ou le thème changent (`invalidate()` → `draw()`). Au repos, l'appli ne dessine rien, ce qui ménage la batterie sur téléphone.
+- **Ombres** : un soleil directionnel projette des ombres douces (désactivées en vue Plan). La carte d'ombres n'est recalculée qu'à la reconstruction de la scène (`fitLight()`), pas à chaque image.
+- **Couleurs** : l'exposition et l'intensité de l'environnement sont réglées (`EXPOSURE`, `ENV_INTENSITY`, `SUN_INTENSITY`) pour que les couleurs du modèle restent proches des valeurs `#rrggbb` relevées. La grille et les cotes prennent les couleurs CSS exactes du thème.
+- L'emprise (cotes, cadrage) n'est recalculée que lorsque le modèle change, pas à chaque bascule d'affichage.
 
 ## Limites connues
 
